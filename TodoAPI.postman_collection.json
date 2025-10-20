@@ -1,0 +1,321 @@
+{
+  "info": {
+    "_postman_id": "6567c934-5725-4ef7-9776-1f24f995b8a5",
+    "name": "Todo API (FastAPI) — Tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Коллекция для тестирования Todo API на FastAPI.\nВключает сценарии:\n1) Создание задачи (POST /tasks)\n2) Получение списка задач (GET /tasks)\n3) Фильтрация по completed=true (GET /tasks?completed=true)\n4) Получение конкретной задачи (GET /tasks/{id})\n5) Обработка 404 для несуществующей задачи\n6) Обновление задачи (PUT /tasks/{id})\n7) Удаление задачи (DELETE /tasks/{id}) и верификация удаления\n\nИспользует переменные коллекции:\n- {{baseUrl}} — по умолчанию http://127.0.0.1:8000\n- {{currentTaskId}} — заполняется после создания задачи\n"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "currentTaskId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Create Task (POST /tasks)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Подготовить отчёт\",\n  \"description\": \"Сделать раздел с выводами\",\n  \"completed\": false\n}"
+        },
+        "description": "Создаёт новую задачу и сохраняет {{currentTaskId}} для последующих запросов."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Статус 201', function () {",
+              "  pm.response.to.have.status(201);",
+              "});",
+              "",
+              "const json = pm.response.json();",
+              "pm.test('В ответе есть поле id', function () {",
+              "  pm.expect(json).to.have.property('id');",
+              "});",
+              "",
+              "// Сохраняем id для последующих тестов",
+              "pm.collectionVariables.set('currentTaskId', json.id);",
+              "pm.test('ID сохранён в переменную коллекции', function () {",
+              "  pm.expect(pm.collectionVariables.get('currentTaskId')).to.eql(String(json.id));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. List Tasks (GET /tasks)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/tasks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks"
+          ]
+        },
+        "description": "Возвращает список всех задач без фильтрации."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Статус 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "pm.test('Ответ — массив', function () {",
+              "  pm.expect(Array.isArray(json)).to.be.true;",
+              "});",
+              "pm.test('Каждая задача имеет обязательные поля', function () {",
+              "  if (json.length) {",
+              "    json.forEach(t => {",
+              "      pm.expect(t).to.have.property('id');",
+              "      pm.expect(t).to.have.property('title');",
+              "      pm.expect(t).to.have.property('completed');",
+              "    });",
+              "  }",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. List Tasks — completed=true (GET /tasks?completed=true)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/tasks?completed=true",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks"
+          ],
+          "query": [
+            {
+              "key": "completed",
+              "value": "true"
+            }
+          ]
+        },
+        "description": "Список задач, отфильтрованный по completed=true."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Статус 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "pm.test('Ответ — массив', function () {",
+              "  pm.expect(Array.isArray(json)).to.be.true;",
+              "});",
+              "pm.test('Все элементы имеют completed=true', function () {",
+              "  json.forEach(t => pm.expect(t.completed).to.eql(true));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Get Task (existing) (GET /tasks/{{currentTaskId}})",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/tasks/{{currentTaskId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks",
+            "{{currentTaskId}}"
+          ]
+        },
+        "description": "Получение созданной задачи по сохранённому идентификатору."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Статус 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "pm.test('Вернулся нужный id', function () {",
+              "  pm.expect(String(json.id)).to.eql(pm.collectionVariables.get('currentTaskId'));",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Get Task (not found) (GET /tasks/999999)",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/tasks/999999",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks",
+            "999999"
+          ]
+        },
+        "description": "Ожидаем 404 для несуществующей задачи."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Статус 404', function () {",
+              "  pm.response.to.have.status(404);",
+              "});",
+              "const json = pm.response.json();",
+              "pm.test('Сообщение об ошибке присутствует', function () {",
+              "  pm.expect(json).to.have.property('detail');",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Update Task (PUT /tasks/{{currentTaskId}})",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/tasks/{{currentTaskId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks",
+            "{{currentTaskId}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Отчёт обновлён\",\n  \"description\": \"Добавлена глава 2\",\n  \"completed\": true\n}"
+        },
+        "description": "Обновляет все поля созданной ранее задачи."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Статус 200', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const json = pm.response.json();",
+              "pm.test('Поля обновлены корректно', function () {",
+              "  pm.expect(json.title).to.eql('Отчёт обновлён');",
+              "  pm.expect(json.description).to.eql('Добавлена глава 2');",
+              "  pm.expect(json.completed).to.eql(true);",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Delete Task (DELETE /tasks/{{currentTaskId}}) + Verify 404",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/tasks/{{currentTaskId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "tasks",
+            "{{currentTaskId}}"
+          ]
+        },
+        "description": "Удаляет задачу. Затем в тесте выполняется доп. запрос GET для проверки, что вернётся 404."
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Статус 204', function () {",
+              "  pm.response.to.have.status(204);",
+              "});",
+              "",
+              "// Проверяем, что задача действительно удалена",
+              "const taskId = pm.collectionVariables.get('currentTaskId');",
+              "pm.sendRequest({",
+              "  url: pm.variables.replaceIn('GET {{baseUrl}}/tasks/' + taskId),",
+              "  method: 'GET'",
+              "}, function (err, res) {",
+              "  pm.test('После удаления GET возвращает 404', function () {",
+              "    pm.expect(res).to.have.property('code', 404);",
+              "  });",
+              "});"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    }
+  ]
+}
